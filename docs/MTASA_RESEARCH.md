@@ -21,6 +21,33 @@ Relevant public source:
 Source repository: https://github.com/multitheftauto/mtasa-blue
 License: GPL-3.0. IRAutoX is also GPL-3.0. This document describes the design and references the public source; it does not vendor MTA source files.
 
+## GTA SA 1.0 US Ped internals used by IRAutoX
+
+The implementation centralizes the following addresses/layout values in src/client/gta_sa_10us.hpp:
+
+| Item | Value |
+|---|---:|
+| CPed operator new | 0x005E4720 |
+| CPlayerPed constructor | 0x0060D5B0 |
+| CPlayerPed destructor | 0x006093B0 |
+| CPlayerPed operator delete | 0x005E4760 |
+| CPed::SetModelIndex | 0x005E4880 |
+| CPlayerPed::SetInitialState | 0x0060CD20 |
+| CPedClothesDesc::Initialise | 0x005A78F0 |
+| CWorld::Add | 0x00563220 |
+| CWorld::Remove | 0x00563280 |
+| CEntity matrix pointer | +0x14 |
+| CEntity flags | +0x1C |
+| CPed flags | +0x46C |
+| CPed player-data pointer | +0x480 |
+| CPed current/target heading | +0x558 / +0x55C |
+| CPed rotation speed | +0x560 |
+| CPlayerPed allocation size | 1956 bytes |
+| CPlayerPedData size | 172 bytes |
+| CPedClothesDesc size | 0x78 bytes |
+
+The remote-ped constructor follows the same high-level lifecycle observed in MTA: allocate a player-ped instance, call the GTA constructor, set its model, copy the local player's default player-data block into separately allocated storage, create and initialize a separate clothes descriptor, set the remote-player flags, then add it to the GTA world. The player-data pointer offset is 0x480; the CPed flags occupy 0x10 bytes starting at 0x46C. The entity streaming flags are kept set so GTA does not stream the remote player out.
+
 ## Synchronization model learned from MTA
 
 MTA separates high-frequency input/key synchronization from lower-frequency positional correction. Its public sync-interval documentation describes key changes being sent on demand and a default 100 ms position/rotation correction interval. It also uses lower-frequency updates for distant players. The full pure-sync packet contains substantially more than coordinates: controller state, ped flags, position, rotation, optional velocity, health, armor, camera orientation, and weapon/aim state.
