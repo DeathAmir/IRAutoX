@@ -7,6 +7,7 @@
 #include <atomic>
 #include <mutex>
 #include <cmath>
+#include <cstdlib>
 #include "gta_sa_10us.hpp"
 #include "remote_ped.hpp"
 #include "../shared/protocol.hpp"
@@ -105,6 +106,11 @@ static void install_game_hook() {
     if (threadId) gameHook = SetWindowsHookExW(WH_GETMESSAGE, game_message_hook, selfModule, threadId);
 }
 
+static DWORD WINAPI hook_thread(void*) {
+    install_game_hook();
+    return 0;
+}
+
 static void send_packet(const irx::Packet& packet) {
     if (net != INVALID_SOCKET)
         sendto(net, reinterpret_cast<const char*>(&packet), sizeof(packet), 0,
@@ -133,7 +139,7 @@ static DWORD WINAPI network_thread(void*) {
     if (InetPtonA(AF_INET, narrow, &server.sin_addr) != 1) {
         closesocket(net); WSACleanup(); return 3;
     }
-    HANDLE hookThread = CreateThread(nullptr, 0, [](LPVOID) -> DWORD { install_game_hook(); return 0; }, nullptr, 0, nullptr);
+    HANDLE hookThread = CreateThread(nullptr, 0, hook_thread, nullptr, 0, nullptr);
     if (hookThread) CloseHandle(hookThread);
     uint64_t lastHello = 0;
     uint64_t lastUpdate = 0;
@@ -193,14 +199,16 @@ static DWORD WINAPI network_thread(void*) {
     return 0;
 }
 
+static DWORD WINAPI bootstrap_thread(void*) {
+    if (!gta10us::IsSupportedExecutable()) return 10;
+    return network_thread(nullptr);
+}
+
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         selfModule = module;
         DisableThreadLibraryCalls(module);
-        HANDLE thread = CreateThread(nullptr, 0, [](LPVOID) -> DWORD {
-            if (!gta10us::IsSupportedExecutable()) return 10;
-            return network_thread(nullptr);
-        }, nullptr, 0, nullptr);
+        HANDLE thread = CreateThread(nullptr, 0, bootstrap_thread, nullptr, 0, nullptr);
         if (thread) CloseHandle(thread);
     }
     if (reason == DLL_PROCESS_DETACH) running.store(false);
