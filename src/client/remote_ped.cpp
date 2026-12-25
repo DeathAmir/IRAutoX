@@ -7,24 +7,6 @@
 #include <utility>
 
 namespace {
-constexpr uintptr_t PedOperatorNew = 0x005E4720;
-constexpr uintptr_t PlayerPedConstructor = 0x0060D5B0;
-constexpr uintptr_t PlayerPedDestructor = 0x006093B0;
-constexpr uintptr_t PlayerPedOperatorDelete = 0x005E4760;
-constexpr uintptr_t PedSetModelIndex = 0x005E4880;
-constexpr uintptr_t PedSetInitialState = 0x0060CD20;
-constexpr uintptr_t PedClothesInitialise = 0x005A78F0;
-constexpr uintptr_t WorldAdd = 0x00563220;
-constexpr uintptr_t WorldRemove = 0x00563280;
-constexpr size_t gta10us::CPlayerPed_Size = 1956;
-constexpr size_t gta10us::CPlayerPedData_Size = 172;
-constexpr size_t gta10us::CPedClothesDesc_Size = 0x78;
-constexpr size_t gta10us::CPed_PlayerData = 0x480;
-constexpr size_t gta10us::CPed_Flags = 0x46C;
-constexpr size_t gta10us::CEntity_Flags = 0x1C;
-constexpr size_t gta10us::CPed_TargetHeading = 0x55C;
-constexpr size_t gta10us::CPed_RotationSpeed = 0x560;
-constexpr size_t gta10us::CPed_Heading = 0x558;
 constexpr float InterpolationMs = 100.0f;
 
 float lerp(float a, float b, float t) { return a + (b - a) * t; }
@@ -76,13 +58,13 @@ bool RemotePed::Create(const irx::Packet& state) {
     auto addToWorld = reinterpret_cast<WorldFn>(gta10us::Runtime(gta10us::CWorld_Add));
     void* localPed = findPed(-1);
     if (!localPed) return false;
-    void* localData = *reinterpret_cast<void**>(static_cast<unsigned char*>(localPed) + PedPlayerDataOffset);
-    void* rawPed = allocatePed(PlayerPedSize);
+    void* localData = *reinterpret_cast<void**>(static_cast<unsigned char*>(localPed) + gta10us::CPed_PlayerData);
+    void* rawPed = allocatePed(gta10us::CPlayerPed_Size);
     if (!rawPed) return false;
     constructPed(rawPed, 1, 0);
     setModel(rawPed, 0);
-    auto* data = new (std::nothrow) unsigned char[PlayerDataSize]{};
-    auto* clothes = ::operator new(ClothesSize, std::nothrow);
+    auto* data = new (std::nothrow) unsigned char[gta10us::CPlayerPedData_Size]{};
+    auto* clothes = ::operator new(gta10us::CPedClothesDesc_Size, std::nothrow);
     if (!data || !clothes) {
         delete[] data;
         ::operator delete(clothes);
@@ -91,17 +73,17 @@ bool RemotePed::Create(const irx::Packet& state) {
         reinterpret_cast<DeleteFn>(gta10us::Runtime(gta10us::CPlayerPed_OperatorDelete))(rawPed);
         return false;
     }
-    if (localData) std::memcpy(data, localData, PlayerDataSize);
+    if (localData) std::memcpy(data, localData, gta10us::CPlayerPedData_Size);
     initClothes(clothes);
     *reinterpret_cast<void**>(data + 4) = clothes;
-    *reinterpret_cast<void**>(static_cast<unsigned char*>(rawPed) + PedPlayerDataOffset) = data;
-    auto* entityFlags = reinterpret_cast<uint32_t*>(static_cast<unsigned char*>(rawPed) + EntityFlagsOffset);
+    *reinterpret_cast<void**>(static_cast<unsigned char*>(rawPed) + gta10us::CPed_PlayerData) = data;
+    auto* entityFlags = reinterpret_cast<uint32_t*>(static_cast<unsigned char*>(rawPed) + gta10us::CEntity_Flags);
     *entityFlags |= (1u << 10) | (1u << 19);
-    auto* pedFlags = reinterpret_cast<uint32_t*>(static_cast<unsigned char*>(rawPed) + PedFlagsOffset);
+    auto* pedFlags = reinterpret_cast<uint32_t*>(static_cast<unsigned char*>(rawPed) + gta10us::CPed_Flags);
     pedFlags[0] &= ~(1u << 10);
     pedFlags[1] |= (1u << 26) | (1u << 28);
     pedFlags[3] |= (1u << 20);
-    *reinterpret_cast<float*>(static_cast<unsigned char*>(rawPed) + PedRotationSpeedOffset) = 7.5f;
+    *reinterpret_cast<float*>(static_cast<unsigned char*>(rawPed) + gta10us::CPed_RotationSpeed) = 7.5f;
     setInitialState(rawPed, 1);
     addToWorld(rawPed);
     ped_ = rawPed;
@@ -128,7 +110,7 @@ void RemotePed::Apply(const irx::Packet& state) {
         const auto* pos = reinterpret_cast<const gta10us::Vec3*>(matrix + gta10us::CMatrixLink_Position);
         from_.x = pos->x; from_.y = pos->y; from_.z = pos->z;
     }
-    from_.heading = *reinterpret_cast<float*>(static_cast<unsigned char*>(ped_) + PedHeadingOffset);
+    from_.heading = *reinterpret_cast<float*>(static_cast<unsigned char*>(ped_) + gta10us::CPed_Heading);
     target_ = state;
     target_.model = 0;
     interpolationStart_ = now;
@@ -150,8 +132,8 @@ void RemotePed::Tick(uint64_t now) {
         *current = pos;
     }
     const float heading = lerp_angle(from_.heading, target_.heading, alpha);
-    *reinterpret_cast<float*>(static_cast<unsigned char*>(ped_) + PedHeadingOffset) = heading;
-    *reinterpret_cast<float*>(static_cast<unsigned char*>(ped_) + PedTargetHeadingOffset) = heading;
+    *reinterpret_cast<float*>(static_cast<unsigned char*>(ped_) + gta10us::CPed_Heading) = heading;
+    *reinterpret_cast<float*>(static_cast<unsigned char*>(ped_) + gta10us::CPed_TargetHeading) = heading;
 }
 
 bool RemotePed::IsStale(uint64_t now) const {
