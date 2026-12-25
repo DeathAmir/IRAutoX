@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <new>
+#include <utility>
 
 namespace {
 constexpr uintptr_t PedOperatorNew = 0x005E4720;
@@ -30,18 +31,27 @@ float lerp_angle(float a, float b, float t) {
     delta -= 3.1415926535f;
     return a + delta * t;
 }
-
-bool read_position(void* ped, gta10us::Vec3& out) {
-    if (!ped) return false;
-    uintptr_t matrix = *reinterpret_cast<uintptr_t*>(static_cast<unsigned char*>(ped) + gta10us::CEntity_Matrix);
-    if (!matrix) return false;
-    auto* p = reinterpret_cast<gta10us::Vec3*>(matrix + gta10us::CMatrixLink_Position);
-    out = *p;
-    return std::isfinite(out.x) && std::isfinite(out.y) && std::isfinite(out.z);
-}
 }
 
 RemotePed::~RemotePed() { Destroy(); }
+
+RemotePed::RemotePed(RemotePed&& other) noexcept { *this = std::move(other); }
+
+RemotePed& RemotePed::operator=(RemotePed&& other) noexcept {
+    if (this == &other) return *this;
+    Destroy();
+    ped_ = other.ped_;
+    playerData_ = other.playerData_;
+    clothes_ = other.clothes_;
+    from_ = other.from_;
+    target_ = other.target_;
+    interpolationStart_ = other.interpolationStart_;
+    lastUpdate_ = other.lastUpdate_;
+    other.ped_ = nullptr;
+    other.playerData_ = nullptr;
+    other.clothes_ = nullptr;
+    return *this;
+}
 
 bool RemotePed::Create(const irx::Packet& state) {
     if (ped_) return true;
@@ -52,6 +62,7 @@ bool RemotePed::Create(const irx::Packet& state) {
     using ClothesInitFn = void (__thiscall*)(void*);
     using InitialStateFn = void (__thiscall*)(void*, int);
     using WorldFn = void (__cdecl*)(void*);
+    using DestructorFn = void (__thiscall*)(void*, bool);
     auto findPed = reinterpret_cast<FindPedFn>(gta10us::Runtime(gta10us::FindPlayerPed));
     auto allocatePed = reinterpret_cast<OperatorNewFn>(gta10us::Runtime(PedOperatorNew));
     auto constructPed = reinterpret_cast<PlayerCtorFn>(gta10us::Runtime(PlayerPedConstructor));
@@ -65,12 +76,13 @@ bool RemotePed::Create(const irx::Packet& state) {
     void* rawPed = allocatePed(PlayerPedSize);
     if (!rawPed) return false;
     constructPed(rawPed, 1, 0);
-    setModel(rawPed, static_cast<int>(state.model));
+    setModel(rawPed, 0);
     auto* data = new (std::nothrow) unsigned char[PlayerDataSize]{};
     auto* clothes = ::operator new(ClothesSize, std::nothrow);
     if (!data || !clothes) {
         delete[] data;
         ::operator delete(clothes);
+        reinterpret_cast<DestructorFn>(gta10us::Runtime(PlayerPedDestructor))(rawPed, true);
         using DeleteFn = void (__cdecl*)(void*);
         reinterpret_cast<DeleteFn>(gta10us::Runtime(PlayerPedOperatorDelete))(rawPed);
         return false;
@@ -86,6 +98,7 @@ bool RemotePed::Create(const irx::Packet& state) {
     clothes_ = clothes;
     from_ = state;
     target_ = state;
+    from_.model = target_.model = 0;
     interpolationStart_ = GetTickCount64();
     lastUpdate_ = interpolationStart_;
     Tick(interpolationStart_);
@@ -99,8 +112,14 @@ void RemotePed::Apply(const irx::Packet& state) {
     }
     const uint64_t now = GetTickCount64();
     Tick(now);
-    from_ = target_;
+    uintptr_t matrix = *reinterpret_cast<uintptr_t*>(static_cast<unsigned char*>(ped_) + gta10us::CEntity_Matrix);
+    if (matrix) {
+        const auto* pos = reinterpret_cast<const gta10us::Vec3*>(matrix + gta10us::CMatrixLink_Position);
+        from_.x = pos->x; from_.y = pos->y; from_.z = pos->z;
+    }
+    from_.heading = *reinterpret_cast<float*>(static_cast<unsigned char*>(ped_) + PedHeadingOffset);
     target_ = state;
+    target_.model = 0;
     interpolationStart_ = now;
     lastUpdate_ = now;
 }
@@ -121,6 +140,10 @@ void RemotePed::Tick(uint64_t now) {
     }
     const float heading = lerp_angle(from_.heading, target_.heading, alpha);
     *reinterpret_cast<float*>(static_cast<unsigned char*>(ped_) + PedHeadingOffset) = heading;
+}
+
+bool RemotePed::IsStale(uint64_t now) const {
+    return ped_ && now - lastUpdate_ > 10000;
 }
 
 void RemotePed::Destroy() {
@@ -149,22 +172,30 @@ void RemotePedManager::Tick() {
         std::lock_guard<std::mutex> lock(queueMutex_);
         pending.swap(queue_);
     }
+    std::vector<irx::Packet> retry;
     for (const auto& packet : pending) {
         if (packet.type == irx::Leave) {
-            auto it = peds_.find(packet.id);
-            if (it != peds_.end()) peds_.erase(it);
+            peds_.erase(packet.id);
         } else if (packet.type == irx::Snapshot || packet.type == irx::Join) {
             auto it = peds_.find(packet.id);
             if (it == peds_.end()) {
                 RemotePed ped;
                 if (ped.Create(packet)) peds_.emplace(packet.id, std::move(ped));
+                else retry.push_back(packet);
             } else {
                 it->second.Apply(packet);
             }
         }
     }
+    if (!retry.empty()) {
+        std::lock_guard<std::mutex> lock(queueMutex_);
+        queue_.insert(queue_.end(), retry.begin(), retry.end());
+    }
     const uint64_t now = GetTickCount64();
-    for (auto& entry : peds_) entry.second.Tick(now);
+    for (auto it = peds_.begin(); it != peds_.end();) {
+        if (it->second.IsStale(now)) it = peds_.erase(it);
+        else { it->second.Tick(now); ++it; }
+    }
 }
 
 void RemotePedManager::Clear() {
