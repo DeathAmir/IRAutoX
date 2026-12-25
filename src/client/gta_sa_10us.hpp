@@ -20,12 +20,9 @@ inline constexpr uintptr_t CPlayerPed_OperatorDelete = 0x005E4760;
 inline constexpr uintptr_t CPed_SetModelIndex = 0x005E4880;
 inline constexpr uintptr_t CPlayerPed_SetInitialState = 0x0060CD20;
 inline constexpr uintptr_t CPedClothesDesc_Initialise = 0x005A78F0;
-inline constexpr uintptr_t CPlayerPed_RemovePlayerPed = 0x006094A0;
-inline constexpr uintptr_t CPlayerPed_ReactivatePlayerPed = 0x00609540;
 inline constexpr uintptr_t CWorld_Players = 0x00B7CD98;
 inline constexpr uintptr_t PedPool = 0x00B74490;
 inline constexpr uintptr_t VehiclePool = 0x00B74494;
-inline constexpr uintptr_t TimeScale = 0x00B7CB84;
 inline constexpr uintptr_t GameGravity = 0x00863984;
 inline constexpr uintptr_t ModelInfoPointers = 0x00A9B0C8;
 inline constexpr uintptr_t CEntity_Matrix = 0x14;
@@ -43,7 +40,6 @@ inline constexpr uintptr_t CPed_Health = 0x540;
 inline constexpr uintptr_t CPed_MaxHealth = 0x544;
 inline constexpr uintptr_t CPed_Type = 0x598;
 inline constexpr uintptr_t CPed_Armour = 0x548;
-inline constexpr uintptr_t CPlayerInfo_Ped = 0x00;
 inline constexpr char ExecutableMd5[] = "84a781f30fac7eba030af2497da86930";
 
 inline uintptr_t Runtime(uintptr_t va) {
