@@ -77,6 +77,7 @@ bool RemotePed::Create(const irx::Packet& state) {
     constructPed(rawPed, 1, 0);
     setModel(rawPed, 0);
     *reinterpret_cast<void**>(static_cast<unsigned char*>(rawPed) + gta10us::CPed_PlayerData) = data;
+    setInitialState(rawPed, 1);
     auto* entityFlags = reinterpret_cast<uint32_t*>(static_cast<unsigned char*>(rawPed) + gta10us::CEntity_Flags);
     *entityFlags |= (1u << 10) | (1u << 19);
     auto* pedFlags = reinterpret_cast<uint32_t*>(static_cast<unsigned char*>(rawPed) + gta10us::CPed_Flags);
@@ -88,7 +89,6 @@ bool RemotePed::Create(const irx::Packet& state) {
     *reinterpret_cast<float*>(static_cast<unsigned char*>(rawPed) + gta10us::CPed_MaxHealth) = 100.0f;
     *reinterpret_cast<float*>(static_cast<unsigned char*>(rawPed) + gta10us::CPed_Armour) = 0.0f;
     *reinterpret_cast<float*>(static_cast<unsigned char*>(rawPed) + gta10us::CPed_RotationSpeed) = 7.5f;
-    setInitialState(rawPed, 1);
     addToWorld(rawPed);
     ped_ = rawPed;
     playerData_ = data;
