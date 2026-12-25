@@ -48,7 +48,6 @@ bool RemotePed::Create(const irx::Packet& state) {
     using ClothesInitFn = void (__thiscall*)(void*);
     using InitialStateFn = void (__thiscall*)(void*, int);
     using WorldFn = void (__cdecl*)(void*);
-    using DestructorFn = void (__thiscall*)(void*, bool);
     auto findPed = reinterpret_cast<FindPedFn>(gta10us::Runtime(gta10us::FindPlayerPed));
     auto allocatePed = reinterpret_cast<OperatorNewFn>(gta10us::Runtime(gta10us::CPed_OperatorNew));
     auto constructPed = reinterpret_cast<PlayerCtorFn>(gta10us::Runtime(gta10us::CPlayerPed_Ctor));
@@ -59,23 +58,24 @@ bool RemotePed::Create(const irx::Packet& state) {
     void* localPed = findPed(-1);
     if (!localPed) return false;
     void* localData = *reinterpret_cast<void**>(static_cast<unsigned char*>(localPed) + gta10us::CPed_PlayerData);
-    void* rawPed = allocatePed(gta10us::CPlayerPed_Size);
-    if (!rawPed) return false;
-    constructPed(rawPed, 1, 0);
-    setModel(rawPed, 0);
     auto* data = new (std::nothrow) unsigned char[gta10us::CPlayerPedData_Size]{};
     auto* clothes = ::operator new(gta10us::CPedClothesDesc_Size, std::nothrow);
     if (!data || !clothes) {
         delete[] data;
         ::operator delete(clothes);
-        reinterpret_cast<DestructorFn>(gta10us::Runtime(gta10us::CPlayerPed_Dtor))(rawPed, true);
-        using DeleteFn = void (__cdecl*)(void*);
-        reinterpret_cast<DeleteFn>(gta10us::Runtime(gta10us::CPlayerPed_OperatorDelete))(rawPed);
         return false;
     }
     if (localData) std::memcpy(data, localData, gta10us::CPlayerPedData_Size);
     initClothes(clothes);
     *reinterpret_cast<void**>(data + 4) = clothes;
+    void* rawPed = allocatePed(gta10us::CPlayerPed_Size);
+    if (!rawPed) {
+        ::operator delete(clothes);
+        delete[] data;
+        return false;
+    }
+    constructPed(rawPed, 1, 0);
+    setModel(rawPed, 0);
     *reinterpret_cast<void**>(static_cast<unsigned char*>(rawPed) + gta10us::CPed_PlayerData) = data;
     auto* entityFlags = reinterpret_cast<uint32_t*>(static_cast<unsigned char*>(rawPed) + gta10us::CEntity_Flags);
     *entityFlags |= (1u << 10) | (1u << 19);
@@ -101,7 +101,6 @@ bool RemotePed::Create(const irx::Packet& state) {
     Tick(interpolationStart_);
     return true;
 }
-
 void RemotePed::Apply(const irx::Packet& state) {
     if (!ped_) {
         Create(state);
@@ -147,7 +146,7 @@ bool RemotePed::IsStale(uint64_t now) const {
 void RemotePed::Destroy() {
     if (!ped_) return;
     using WorldFn = void (__cdecl*)(void*);
-    using DestructorFn = void (__thiscall*)(void*, bool);
+    using DestructorFn = void* (__thiscall*)(void*, bool);
     using DeleteFn = void (__cdecl*)(void*);
     reinterpret_cast<WorldFn>(gta10us::Runtime(gta10us::CWorld_Remove))(ped_);
     reinterpret_cast<DestructorFn>(gta10us::Runtime(PlayerPedDestructor))(ped_, true);
