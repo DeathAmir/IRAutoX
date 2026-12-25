@@ -12,9 +12,12 @@ public:
     ~RemotePed();
     RemotePed(const RemotePed&) = delete;
     RemotePed& operator=(const RemotePed&) = delete;
+    RemotePed(RemotePed&& other) noexcept;
+    RemotePed& operator=(RemotePed&& other) noexcept;
     bool Create(const irx::Packet& state);
     void Apply(const irx::Packet& state);
     void Tick(uint64_t now);
+    bool IsStale(uint64_t now) const;
     void Destroy();
 private:
     void* ped_ = nullptr;
