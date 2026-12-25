@@ -19,7 +19,11 @@ constexpr uintptr_t WorldRemove = 0x00563280;
 constexpr size_t PlayerPedSize = 1956;
 constexpr size_t PlayerDataSize = 172;
 constexpr size_t ClothesSize = 0x78;
-constexpr size_t PedPlayerDataOffset = 0x474;
+constexpr size_t PedPlayerDataOffset = 0x480;
+constexpr size_t PedFlagsOffset = 0x46C;
+constexpr size_t EntityFlagsOffset = 0x1C;
+constexpr size_t PedTargetHeadingOffset = 0x55C;
+constexpr size_t PedRotationSpeedOffset = 0x560;
 constexpr size_t PedHeadingOffset = 0x558;
 constexpr float InterpolationMs = 100.0f;
 
@@ -91,6 +95,13 @@ bool RemotePed::Create(const irx::Packet& state) {
     initClothes(clothes);
     *reinterpret_cast<void**>(data + 4) = clothes;
     *reinterpret_cast<void**>(static_cast<unsigned char*>(rawPed) + PedPlayerDataOffset) = data;
+    auto* entityFlags = reinterpret_cast<uint32_t*>(static_cast<unsigned char*>(rawPed) + EntityFlagsOffset);
+    *entityFlags |= (1u << 10) | (1u << 19);
+    auto* pedFlags = reinterpret_cast<uint32_t*>(static_cast<unsigned char*>(rawPed) + PedFlagsOffset);
+    pedFlags[0] &= ~(1u << 10);
+    pedFlags[1] |= (1u << 2) | (1u << 4);
+    pedFlags[3] |= (1u << 20);
+    *reinterpret_cast<float*>(static_cast<unsigned char*>(rawPed) + PedRotationSpeedOffset) = 7.5f;
     setInitialState(rawPed, 1);
     addToWorld(rawPed);
     ped_ = rawPed;
@@ -140,6 +151,7 @@ void RemotePed::Tick(uint64_t now) {
     }
     const float heading = lerp_angle(from_.heading, target_.heading, alpha);
     *reinterpret_cast<float*>(static_cast<unsigned char*>(ped_) + PedHeadingOffset) = heading;
+    *reinterpret_cast<float*>(static_cast<unsigned char*>(ped_) + PedTargetHeadingOffset) = heading;
 }
 
 bool RemotePed::IsStale(uint64_t now) const {
