@@ -92,8 +92,7 @@ static DWORD WINAPI network_thread(void*) {
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(module);
-        if (GetModuleHandleW(nullptr) == reinterpret_cast<HMODULE>(gta10us::ImageBase) ||
-            !gta10us::IsSupportedExecutable()) return TRUE;
+        if (!gta10us::IsSupportedExecutable()) return TRUE;
         HANDLE thread = CreateThread(nullptr, 0, network_thread, nullptr, 0, nullptr);
         if (thread) CloseHandle(thread);
     }
