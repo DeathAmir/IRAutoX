@@ -51,7 +51,7 @@ static void connect_game() {
     SetEnvironmentVariableW(L"IRAUTOX_SERVER", server.c_str());
     STARTUPINFOW si{}; si.cb = sizeof(si);
     PROCESS_INFORMATION pi{};
-    std::wstring command = L"\\"" + exe + L"\\"";
+    std::wstring command = L"\"" + exe + L"\"";
     std::wstring gameDir = exe.substr(0, exe.find_last_of(L"\\/"));
     if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE,
                         CREATE_SUSPENDED, nullptr, gameDir.c_str(), &si, &pi)) {
