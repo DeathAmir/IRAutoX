@@ -11,8 +11,8 @@ namespace gta10us {
 inline constexpr uintptr_t ImageBase = 0x00400000;
 inline constexpr uintptr_t FindPlayerPed = 0x0056E210;
 inline constexpr uintptr_t CStreaming_RequestModel = 0x004087E0;
-inline constexpr uintptr_t CWorld_Add = 0x00563B10;
-inline constexpr uintptr_t CWorld_Remove = 0x00563C10;
+inline constexpr uintptr_t CWorld_Add = 0x00563220;
+inline constexpr uintptr_t CWorld_Remove = 0x00563280;
 inline constexpr uintptr_t CPlayerPed_Ctor = 0x0060D5B0;
 inline constexpr uintptr_t CPlayerPed_RemovePlayerPed = 0x006094A0;
 inline constexpr uintptr_t CPlayerPed_ReactivatePlayerPed = 0x00609540;
