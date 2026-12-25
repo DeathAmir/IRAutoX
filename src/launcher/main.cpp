@@ -52,8 +52,9 @@ static void connect_game() {
     STARTUPINFOW si{}; si.cb = sizeof(si);
     PROCESS_INFORMATION pi{};
     std::wstring command = L"\\"" + exe + L"\\"";
+    std::wstring gameDir = exe.substr(0, exe.find_last_of(L"\\\\/"));
     if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE,
-                        CREATE_SUSPENDED, nullptr, nullptr, &si, &pi)) {
+                        CREATE_SUSPENDED, nullptr, gameDir.c_str(), &si, &pi)) {
         set_status(L"Could not start GTA San Andreas."); return;
     }
     if (!inject(pi.hProcess, dll)) {
