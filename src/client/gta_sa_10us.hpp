@@ -54,7 +54,7 @@ inline bool IsSupportedExecutable() {
         DWORD digestSize = sizeof(digest);
         if (ok && CryptGetHashParam(hash, HP_HASHVAL, digest, &digestSize, 0) && digestSize == 16) {
             char hex[33]{};
-            for (DWORD i = 0; i < 16; ++i) std::sprintf_s(hex + i * 2, 3, "%02x", digest[i]);
+            for (DWORD i = 0; i < 16; ++i) sprintf_s(hex + i * 2, 3, "%02x", digest[i]);
             valid = _stricmp(hex, ExecutableMd5) == 0;
         }
     }
