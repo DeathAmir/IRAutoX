@@ -33,7 +33,7 @@ float lerp_angle(float a, float b, float t) {
 }
 }
 
-RemotePed::~RemotePed() { Destroy(); }
+RemotePed::~RemotePed() = default;
 
 RemotePed::RemotePed(RemotePed&& other) noexcept { *this = std::move(other); }
 
@@ -175,7 +175,11 @@ void RemotePedManager::Tick() {
     std::vector<irx::Packet> retry;
     for (const auto& packet : pending) {
         if (packet.type == irx::Leave) {
-            peds_.erase(packet.id);
+            auto it = peds_.find(packet.id);
+            if (it != peds_.end()) {
+                it->second.Destroy();
+                peds_.erase(it);
+            }
         } else if (packet.type == irx::Snapshot || packet.type == irx::Join) {
             auto it = peds_.find(packet.id);
             if (it == peds_.end()) {
@@ -193,13 +197,19 @@ void RemotePedManager::Tick() {
     }
     const uint64_t now = GetTickCount64();
     for (auto it = peds_.begin(); it != peds_.end();) {
-        if (it->second.IsStale(now)) it = peds_.erase(it);
-        else { it->second.Tick(now); ++it; }
+        if (it->second.IsStale(now)) {
+            it->second.Destroy();
+            it = peds_.erase(it);
+        } else {
+            it->second.Tick(now);
+            ++it;
+        }
     }
 }
 
 void RemotePedManager::Clear() {
     std::lock_guard<std::mutex> lock(queueMutex_);
     queue_.clear();
+    for (auto& entry : peds_) entry.second.Destroy();
     peds_.clear();
 }
