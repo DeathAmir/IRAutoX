@@ -1,8 +1,10 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <commctrl.h>
+#include <commdlg.h>
 #include <string>
 #include <vector>
+#include <cstdlib>
 
 static HWND ipEdit, portEdit, pathEdit, statusText;
 static HINSTANCE instance;
@@ -10,7 +12,7 @@ static const int ID_CONNECT = 1001, ID_BROWSE = 1002;
 
 static std::wstring get_text(HWND h) {
     int n = GetWindowTextLengthW(h);
-    std::wstring s(static_cast<size_t>(n) + 1, L'\0');
+    std::wstring s(static_cast<size_t>(n) + 1, L'\\0');
     GetWindowTextW(h, s.data(), n + 1);
     s.resize(n);
     return s;
@@ -40,7 +42,7 @@ static void connect_game() {
     wchar_t modulePath[MAX_PATH]{};
     GetModuleFileNameW(nullptr, modulePath, MAX_PATH);
     std::wstring dir(modulePath);
-    dir.resize(dir.find_last_of(L"\\/") + 1);
+    dir.resize(dir.find_last_of(L"\\\\/") + 1);
     std::wstring dll = dir + L"IRAutoXClient.dll";
     if (GetFileAttributesW(dll.c_str()) == INVALID_FILE_ATTRIBUTES) {
         set_status(L"IRAutoXClient.dll is missing beside the launcher."); return;
@@ -49,7 +51,7 @@ static void connect_game() {
     SetEnvironmentVariableW(L"IRAUTOX_SERVER", server.c_str());
     STARTUPINFOW si{}; si.cb = sizeof(si);
     PROCESS_INFORMATION pi{};
-    std::wstring command = L"\"" + exe + L"\"";
+    std::wstring command = L"\\\"" + exe + L"\\\"";
     if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE,
                         CREATE_SUSPENDED, nullptr, nullptr, &si, &pi)) {
         set_status(L"Could not start GTA San Andreas."); return;
@@ -83,7 +85,7 @@ static LRESULT CALLBACK wndproc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (LOWORD(wp) == ID_BROWSE) {
             wchar_t file[MAX_PATH] = L"";
             OPENFILENAMEW ofn{}; ofn.lStructSize = sizeof(ofn); ofn.hwndOwner = wnd;
-            ofn.lpstrFilter = L"GTA San Andreas (gta_sa.exe)\0gta_sa.exe\0Executable files\0*.exe\0\0";
+            ofn.lpstrFilter = L"GTA San Andreas (gta_sa.exe)\\0gta_sa.exe\\0Executable files\\0*.exe\\0\\0";
             ofn.lpstrFile = file; ofn.nMaxFile = MAX_PATH; ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
             if (GetOpenFileNameW(&ofn)) SetWindowTextW(pathEdit, file);
         }
