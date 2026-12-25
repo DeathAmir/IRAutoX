@@ -147,10 +147,8 @@ void RemotePed::Destroy() {
     if (!ped_) return;
     using WorldFn = void (__cdecl*)(void*);
     using DestructorFn = void* (__thiscall*)(void*, bool);
-    using DeleteFn = void (__cdecl*)(void*);
     reinterpret_cast<WorldFn>(gta10us::Runtime(gta10us::CWorld_Remove))(ped_);
-    reinterpret_cast<DestructorFn>(gta10us::Runtime(PlayerPedDestructor))(ped_, true);
-    reinterpret_cast<DeleteFn>(gta10us::Runtime(PlayerPedOperatorDelete))(ped_);
+    reinterpret_cast<DestructorFn>(gta10us::Runtime(gta10us::CPlayerPed_Dtor))(ped_, true);
     ::operator delete(clothes_);
     delete[] static_cast<unsigned char*>(playerData_);
     ped_ = nullptr;
