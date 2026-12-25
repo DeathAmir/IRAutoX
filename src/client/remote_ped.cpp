@@ -99,7 +99,7 @@ bool RemotePed::Create(const irx::Packet& state) {
     *entityFlags |= (1u << 10) | (1u << 19);
     auto* pedFlags = reinterpret_cast<uint32_t*>(static_cast<unsigned char*>(rawPed) + PedFlagsOffset);
     pedFlags[0] &= ~(1u << 10);
-    pedFlags[1] |= (1u << 2) | (1u << 4);
+    pedFlags[1] |= (1u << 26) | (1u << 28);
     pedFlags[3] |= (1u << 20);
     *reinterpret_cast<float*>(static_cast<unsigned char*>(rawPed) + PedRotationSpeedOffset) = 7.5f;
     setInitialState(rawPed, 1);
