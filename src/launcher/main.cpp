@@ -42,7 +42,7 @@ static void connect_game() {
     wchar_t modulePath[MAX_PATH]{};
     GetModuleFileNameW(nullptr, modulePath, MAX_PATH);
     std::wstring dir(modulePath);
-    dir.resize(dir.find_last_of(L"\\\\/") + 1);
+    dir.resize(dir.find_last_of(L"\\/") + 1);
     std::wstring dll = dir + L"IRAutoXClient.dll";
     if (GetFileAttributesW(dll.c_str()) == INVALID_FILE_ATTRIBUTES) {
         set_status(L"IRAutoXClient.dll is missing beside the launcher."); return;
@@ -52,7 +52,7 @@ static void connect_game() {
     STARTUPINFOW si{}; si.cb = sizeof(si);
     PROCESS_INFORMATION pi{};
     std::wstring command = L"\\"" + exe + L"\\"";
-    std::wstring gameDir = exe.substr(0, exe.find_last_of(L"\\\\/"));
+    std::wstring gameDir = exe.substr(0, exe.find_last_of(L"\\/"));
     if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE,
                         CREATE_SUSPENDED, nullptr, gameDir.c_str(), &si, &pi)) {
         set_status(L"Could not start GTA San Andreas."); return;
@@ -100,7 +100,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int show) {
     instance = h;
     INITCOMMONCONTROLSEX cc{sizeof(cc), ICC_STANDARD_CLASSES}; InitCommonControlsEx(&cc);
     WNDCLASSW wc{}; wc.lpfnWndProc = wndproc; wc.hInstance = h;
-    wc.lpszClassName = L"IRAutoXLauncher"; wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpszClassName = L"IRAutoXLauncher"; wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
     wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
     RegisterClassW(&wc);
     HWND wnd = CreateWindowW(wc.lpszClassName, L"IRAutoX", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
