@@ -24,6 +24,7 @@ static std::mutex localStateMutex;
 static irx::Packet localState{};
 static bool localSpawned = false;
 static uint64_t lastGameTick = 0;
+static std::atomic<bool> gameCleanupDone{false};
 
 static void set_ped_position(void* ped, float x, float y, float z, float heading) {
     if (!ped) return;
@@ -54,7 +55,12 @@ static bool sample_local_state(irx::Packet& state) {
 }
 
 static LRESULT CALLBACK game_message_hook(int code, WPARAM wParam, LPARAM lParam) {
-    if (code >= 0 && wParam == PM_REMOVE) {
+    if (code >= 0 && !running.load() && !gameCleanupDone.exchange(true)) {
+        remotePlayers.Clear();
+        if (gameHook) UnhookWindowsHookEx(gameHook);
+        gameHook = nullptr;
+    }
+    if (code >= 0 && running.load() && wParam == PM_REMOVE) {
         const uint64_t now = GetTickCount64();
         if (now - lastGameTick >= 16) {
             lastGameTick = now;
@@ -148,7 +154,8 @@ static DWORD WINAPI network_thread(void*) {
         int fromLen = sizeof(from);
         int received = recvfrom(net, reinterpret_cast<char*>(&incoming), sizeof(incoming), 0,
                                 reinterpret_cast<sockaddr*>(&from), &fromLen);
-        if (received == sizeof(incoming) && incoming.magic == irx::PacketMagic &&
+        if (received == sizeof(incoming) && from.sin_addr.s_addr == server.sin_addr.s_addr &&
+            from.sin_port == server.sin_port && incoming.magic == irx::PacketMagic &&
             incoming.version == irx::ProtocolVersion && incoming.id != 0) {
             if (incoming.type == irx::Welcome) {
                 playerId.store(incoming.id);
@@ -180,8 +187,6 @@ static DWORD WINAPI network_thread(void*) {
     bye.type = irx::Bye;
     bye.id = playerId.load();
     send_packet(bye);
-    if (gameHook) UnhookWindowsHookEx(gameHook);
-    remotePlayers.Clear();
     closesocket(net);
     net = INVALID_SOCKET;
     WSACleanup();
@@ -192,8 +197,10 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         selfModule = module;
         DisableThreadLibraryCalls(module);
-        if (!gta10us::IsSupportedExecutable()) return TRUE;
-        HANDLE thread = CreateThread(nullptr, 0, network_thread, nullptr, 0, nullptr);
+        HANDLE thread = CreateThread(nullptr, 0, [](LPVOID) -> DWORD {
+            if (!gta10us::IsSupportedExecutable()) return 10;
+            return network_thread(nullptr);
+        }, nullptr, 0, nullptr);
         if (thread) CloseHandle(thread);
     }
     if (reason == DLL_PROCESS_DETACH) running.store(false);
