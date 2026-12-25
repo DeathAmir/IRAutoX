@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <wincrypt.h>
 #include <cstdio>
+#include <cstring>
 
 #pragma comment(lib, "advapi32.lib")
 
