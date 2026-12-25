@@ -16,15 +16,15 @@ constexpr uintptr_t PedSetInitialState = 0x0060CD20;
 constexpr uintptr_t PedClothesInitialise = 0x005A78F0;
 constexpr uintptr_t WorldAdd = 0x00563220;
 constexpr uintptr_t WorldRemove = 0x00563280;
-constexpr size_t PlayerPedSize = 1956;
-constexpr size_t PlayerDataSize = 172;
-constexpr size_t ClothesSize = 0x78;
-constexpr size_t PedPlayerDataOffset = 0x480;
-constexpr size_t PedFlagsOffset = 0x46C;
-constexpr size_t EntityFlagsOffset = 0x1C;
-constexpr size_t PedTargetHeadingOffset = 0x55C;
-constexpr size_t PedRotationSpeedOffset = 0x560;
-constexpr size_t PedHeadingOffset = 0x558;
+constexpr size_t gta10us::CPlayerPed_Size = 1956;
+constexpr size_t gta10us::CPlayerPedData_Size = 172;
+constexpr size_t gta10us::CPedClothesDesc_Size = 0x78;
+constexpr size_t gta10us::CPed_PlayerData = 0x480;
+constexpr size_t gta10us::CPed_Flags = 0x46C;
+constexpr size_t gta10us::CEntity_Flags = 0x1C;
+constexpr size_t gta10us::CPed_TargetHeading = 0x55C;
+constexpr size_t gta10us::CPed_RotationSpeed = 0x560;
+constexpr size_t gta10us::CPed_Heading = 0x558;
 constexpr float InterpolationMs = 100.0f;
 
 float lerp(float a, float b, float t) { return a + (b - a) * t; }
@@ -68,12 +68,12 @@ bool RemotePed::Create(const irx::Packet& state) {
     using WorldFn = void (__cdecl*)(void*);
     using DestructorFn = void (__thiscall*)(void*, bool);
     auto findPed = reinterpret_cast<FindPedFn>(gta10us::Runtime(gta10us::FindPlayerPed));
-    auto allocatePed = reinterpret_cast<OperatorNewFn>(gta10us::Runtime(PedOperatorNew));
-    auto constructPed = reinterpret_cast<PlayerCtorFn>(gta10us::Runtime(PlayerPedConstructor));
-    auto setModel = reinterpret_cast<SetModelFn>(gta10us::Runtime(PedSetModelIndex));
-    auto initClothes = reinterpret_cast<ClothesInitFn>(gta10us::Runtime(PedClothesInitialise));
-    auto setInitialState = reinterpret_cast<InitialStateFn>(gta10us::Runtime(PedSetInitialState));
-    auto addToWorld = reinterpret_cast<WorldFn>(gta10us::Runtime(WorldAdd));
+    auto allocatePed = reinterpret_cast<OperatorNewFn>(gta10us::Runtime(gta10us::CPed_OperatorNew));
+    auto constructPed = reinterpret_cast<PlayerCtorFn>(gta10us::Runtime(gta10us::CPlayerPed_Ctor));
+    auto setModel = reinterpret_cast<SetModelFn>(gta10us::Runtime(gta10us::CPed_SetModelIndex));
+    auto initClothes = reinterpret_cast<ClothesInitFn>(gta10us::Runtime(gta10us::CPedClothesDesc_Initialise));
+    auto setInitialState = reinterpret_cast<InitialStateFn>(gta10us::Runtime(gta10us::CPlayerPed_SetInitialState));
+    auto addToWorld = reinterpret_cast<WorldFn>(gta10us::Runtime(gta10us::CWorld_Add));
     void* localPed = findPed(-1);
     if (!localPed) return false;
     void* localData = *reinterpret_cast<void**>(static_cast<unsigned char*>(localPed) + PedPlayerDataOffset);
@@ -86,9 +86,9 @@ bool RemotePed::Create(const irx::Packet& state) {
     if (!data || !clothes) {
         delete[] data;
         ::operator delete(clothes);
-        reinterpret_cast<DestructorFn>(gta10us::Runtime(PlayerPedDestructor))(rawPed, true);
+        reinterpret_cast<DestructorFn>(gta10us::Runtime(gta10us::CPlayerPed_Dtor))(rawPed, true);
         using DeleteFn = void (__cdecl*)(void*);
-        reinterpret_cast<DeleteFn>(gta10us::Runtime(PlayerPedOperatorDelete))(rawPed);
+        reinterpret_cast<DeleteFn>(gta10us::Runtime(gta10us::CPlayerPed_OperatorDelete))(rawPed);
         return false;
     }
     if (localData) std::memcpy(data, localData, PlayerDataSize);
@@ -163,7 +163,7 @@ void RemotePed::Destroy() {
     using WorldFn = void (__cdecl*)(void*);
     using DestructorFn = void (__thiscall*)(void*, bool);
     using DeleteFn = void (__cdecl*)(void*);
-    reinterpret_cast<WorldFn>(gta10us::Runtime(WorldRemove))(ped_);
+    reinterpret_cast<WorldFn>(gta10us::Runtime(gta10us::CWorld_Remove))(ped_);
     reinterpret_cast<DestructorFn>(gta10us::Runtime(PlayerPedDestructor))(ped_, true);
     reinterpret_cast<DeleteFn>(gta10us::Runtime(PlayerPedOperatorDelete))(ped_);
     ::operator delete(clothes_);
